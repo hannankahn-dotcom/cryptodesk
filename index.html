@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CryptoDesk — Trading Dashboard</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg:#0d0d0f; --bg2:#13131a; --bg3:#1a1a24; --border:#2a2a38;
+      --text:#e8e8f0; --muted:#7070a0; --green:#00d68f; --red:#ff4d6d;
+      --blue:#5b7fff; --yellow:#ffd166; --purple:#b78aff; --orange:#ff9f43;
+    }
+    *{box-sizing:border-box;margin:0;padding:0;}
+    body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;font-size:13px;min-height:100vh;}
+
+    /* HEADER */
+    #header{background:var(--bg2);border-bottom:1px solid var(--border);padding:0 20px;display:flex;align-items:center;gap:20px;height:52px;position:sticky;top:0;z-index:100;}
+    #logo{font-size:18px;font-weight:700;color:var(--blue);letter-spacing:-.5px;white-space:nowrap;}
+    #logo span{color:var(--text);}
+    #global-stats{display:flex;gap:18px;flex:1;flex-wrap:wrap;}
+    .stat-item{display:flex;flex-direction:column;}
+    .stat-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;}
+    .stat-value{font-size:13px;font-weight:600;}
+    #fear-badge{padding:4px 12px;border-radius:20px;font-size:11px;font-weight:700;white-space:nowrap;background:#333;color:#aaa;}
+    #header-right{display:flex;align-items:center;gap:10px;margin-left:auto;}
+    #last-updated{font-size:11px;color:var(--muted);white-space:nowrap;}
+    #refresh-btn{background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:6px 14px;border-radius:6px;cursor:pointer;font-size:12px;transition:all .15s;}
+    #refresh-btn:hover{border-color:var(--blue);color:var(--blue);}
+    #refresh-btn.spinning{animation:spin .8s linear infinite;}
+    @keyframes spin{to{transform:rotate(360deg);}}
+
+    /* TABS */
+    #tabs{background:var(--bg2);border-bottom:1px solid var(--border);padding:0 20px;display:flex;gap:4px;}
+    .tab{padding:12px 18px;cursor:pointer;font-size:13px;font-weight:500;color:var(--muted);border-bottom:2px solid transparent;transition:all .15s;}
+    .tab:hover{color:var(--text);}
+    .tab.active{color:var(--blue);border-bottom-color:var(--blue);}
+
+    /* CONTENT */
+    #content{padding:18px 20px;max-width:1400px;margin:0 auto;}
+    .tab-panel{display:none;}
+    .tab-panel.active{display:block;}
+
+    /* CARDS */
+    .card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:16px;}
+    .card-title{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px;}
+    .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;}
+    .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px;}
+    .grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px;}
+
+    /* MOVER CARDS */
+    .mover-card{background:var(--bg3);border-radius:8px;padding:12px;border:1px solid var(--border);}
+    .mover-card .cn{font-weight:600;font-size:13px;}
+    .mover-card .cs{color:var(--muted);font-size:11px;}
+    .mover-card .cp{font-size:15px;font-weight:700;margin-top:6px;}
+    .mover-card .cc{font-size:13px;font-weight:600;margin-top:2px;}
+    .section-label{font-size:11px;font-weight:700;text-transform:uppercase;color:var(--muted);letter-spacing:1px;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--border);}
+
+    /* TABLE */
+    .data-table{width:100%;border-collapse:collapse;}
+    .data-table th{text-align:right;padding:8px 10px;font-size:11px;color:var(--muted);text-transform:uppercase;border-bottom:1px solid var(--border);cursor:pointer;user-select:none;white-space:nowrap;}
+    .data-table th:first-child,.data-table th:nth-child(2),.data-table th:nth-child(3){text-align:left;}
+    .data-table th:hover{color:var(--text);}
+    .data-table td{padding:9px 10px;border-bottom:1px solid var(--border);text-align:right;}
+    .data-table td:first-child,.data-table td:nth-child(2),.data-table td:nth-child(3){text-align:left;}
+    .data-table tr:hover td{background:var(--bg3);}
+    .rank-cell{color:var(--muted);width:32px;}
+    .coin-cell{display:flex;align-items:center;gap:8px;min-width:140px;}
+    .coin-logo{width:22px;height:22px;border-radius:50%;}
+    .coin-cell-name{font-weight:600;}
+    .coin-cell-sym{font-size:11px;color:var(--muted);}
+    .up{color:var(--green);}
+    .down{color:var(--red);}
+    .neutral{color:var(--muted);}
+    .sparkline{width:80px;height:30px;}
+
+    /* SEARCH */
+    #coin-search{background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:7px 12px;border-radius:6px;width:220px;font-size:13px;}
+    #coin-search::placeholder{color:var(--muted);}
+    #coin-search:focus{outline:none;border-color:var(--blue);}
+    .table-controls{display:flex;align-items:center;gap:10px;margin-bottom:12px;}
+    #rows-label{color:var(--muted);font-size:12px;margin-left:auto;}
+
+    /* PORTFOLIO */
+    .portfolio-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px;}
+    .pf-stat{background:var(--bg3);border-radius:8px;padding:14px;}
+    .pf-stat-label{font-size:11px;color:var(--muted);margin-bottom:4px;}
+    .pf-stat-value{font-size:20px;font-weight:700;}
+    .pf-stat-sub{font-size:12px;margin-top:2px;}
+    #add-holding-form{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:16px;margin-bottom:16px;}
+    .form-row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;}
+    .form-group{display:flex;flex-direction:column;gap:4px;}
+    .form-group label{font-size:11px;color:var(--muted);}
+    .form-group input,.form-group select{background:var(--bg2);border:1px solid var(--border);color:var(--text);padding:7px 10px;border-radius:6px;font-size:13px;}
+    .form-group input:focus{outline:none;border-color:var(--blue);}
+    .btn{padding:8px 16px;border-radius:6px;cursor:pointer;font-size:13px;font-weight:600;border:none;transition:all .15s;}
+    .btn-primary{background:var(--blue);color:#fff;}
+    .btn-primary:hover{opacity:.85;}
+    .btn-danger{background:transparent;border:1px solid var(--red);color:var(--red);padding:4px 10px;font-size:12px;}
+    .btn-danger:hover{background:var(--red);color:#fff;}
+    .alloc-bar-container{margin-top:8px;}
+    .alloc-bar-row{display:flex;align-items:center;gap:10px;margin-bottom:6px;}
+    .alloc-bar-label{min-width:50px;font-size:12px;font-weight:600;}
+    .alloc-bar-track{flex:1;background:var(--border);border-radius:4px;height:8px;overflow:hidden;}
+    .alloc-bar-fill{height:100%;border-radius:4px;}
+    .alloc-bar-pct{min-width:40px;text-align:right;font-size:12px;color:var(--muted);}
+
+    /* TECHNICALS */
+    .ta-controls{display:flex;gap:10px;align-items:center;margin-bottom:16px;flex-wrap:wrap;}
+    .ta-controls select,.ta-controls input{background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:6px;font-size:13px;}
+    .ta-controls select:focus,.ta-controls input:focus{outline:none;border-color:var(--blue);}
+    .indicator-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px;}
+    .indicator-card{background:var(--bg3);border-radius:8px;padding:14px;}
+    .indicator-name{font-size:11px;color:var(--muted);margin-bottom:6px;}
+    .indicator-value{font-size:22px;font-weight:700;}
+    .indicator-signal{font-size:12px;margin-top:4px;padding:2px 8px;border-radius:4px;display:inline-block;font-weight:600;}
+    .signal-buy{background:rgba(0,214,143,.15);color:var(--green);}
+    .signal-sell{background:rgba(255,77,109,.15);color:var(--red);}
+    .signal-neutral{background:rgba(112,112,160,.15);color:var(--muted);}
+    .chart-legend{display:flex;gap:16px;margin-bottom:8px;flex-wrap:wrap;}
+    .legend-item{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);}
+    .legend-dot{width:10px;height:10px;border-radius:50%;}
+
+    /* SENTIMENT */
+    .fg-gauge-wrap{display:flex;flex-direction:column;align-items:center;padding:16px;}
+    .fg-score{font-size:56px;font-weight:800;line-height:1;}
+    .fg-label{font-size:16px;font-weight:600;margin-top:6px;}
+    .trending-list{list-style:none;}
+    .trending-item{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);}
+    .trending-rank{color:var(--muted);font-size:13px;min-width:20px;}
+
+    /* LOADER / EMPTY */
+    .loader{display:flex;align-items:center;justify-content:center;padding:40px;color:var(--muted);font-size:14px;}
+    .loader::before{content:'';width:20px;height:20px;border:2px solid var(--border);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite;margin-right:10px;}
+    .empty-state{text-align:center;padding:40px;color:var(--muted);}
+    .empty-icon{font-size:40px;margin-bottom:10px;}
+
+    /* API STATUS */
+    #api-status{font-size:11px;padding:4px 10px;border-radius:4px;font-weight:600;}
+    #api-status.ok{background:rgba(0,214,143,.15);color:var(--green);}
+    #api-status.err{background:rgba(255,77,109,.15);color:var(--red);}
+
+    /* TOAST */
+    #toast{position:fixed;bottom:20px;right:20px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:12px 18px;font-size:13px;z-index:1000;opacity:0;transition:opacity .3s;pointer-events:none;max-width:360px;}
+    #toast.show{opacity:1;}
+
+    .disclaimer{font-size:11px;color:var(--muted);margin-top:12px;padding:8px 12px;background:var(--bg3);border-radius:6px;border-left:3px solid var(--border);}
+
+    @media(max-width:900px){.grid-3,.grid-4{grid-template-columns:repeat(2,1fr);}.portfolio-summary{grid-template-columns:repeat(2,1fr);}.indicator-grid{grid-template-columns:repeat(2,1fr);}}
+    @media(max-width:600px){#global-stats{display:none;}.grid-3{grid-template-columns:1fr;}}
+  </style>
+</head>
+<body>
+
+<div id="header">
+  <div id="logo">Crypto<span>Desk</span></div>
+  <div id="global-stats">
+    <div class="stat-item"><span class="stat-label">24h Vol (BTC)</span><span class="stat-value" id="g-vol">—</span></div>
+    <div class="stat-item"><span class="stat-label">BTC Price</span><span class="stat-value" id="g-btc">—</span></div>
+    <div class="stat-item"><span class="stat-label">ETH Price</span><span class="stat-value" id="g-eth">—</span></div>
+    <div class="stat-item"><span class="stat-label">BTC 24h</span><span class="stat-value" id="g-btcchg">—</span></div>
+  </div>
+  <div id="header-right">
+    <span id="api-status">●  connecting...</span>
+    <span id="fear-badge">F&G —</span>
+    <span id="last-updated">—</span>
+    <button id="refresh-btn" onclick="refreshAll()">⟳ Refresh</button>
+  </div>
+</div>
+
+<div id="tabs">
+  <div class="tab active" onclick="switchTab('market')">📊 Market</div>
+  <div class="tab" onclick="switchTab('portfolio')">💼 Portfolio</div>
+  <div class="tab" onclick="switchTab('technicals')">📈 Technicals</div>
+  <div class="tab" onclick="switchTab('sentiment')">🧠 Sentiment</div>
+</div>
+
+<div id="content">
+
+  <!-- MARKET -->
+  <div id="tab-market" class="tab-panel active">
+    <div class="grid-2" style="margin-bottom:16px;">
+      <div><div class="section-label">🚀 Top Gainers (24h)</div><div class="grid-3" id="gainers-grid" style="margin-bottom:0;"></div></div>
+      <div><div class="section-label">📉 Top Losers (24h)</div><div class="grid-3" id="losers-grid" style="margin-bottom:0;"></div></div>
+    </div>
+    <div class="card">
+      <div class="table-controls">
+        <div class="card-title" style="margin-bottom:0;">Live Market — Binance USDT Pairs</div>
+        <input type="text" id="coin-search" placeholder="Search..." oninput="filterCoins()" />
+        <span id="rows-label"></span>
+      </div>
+      <div id="coins-table-wrap"><div class="loader">Connecting to Binance...</div></div>
+    </div>
+  </div>
+
+  <!-- PORTFOLIO -->
+  <div id="tab-portfolio" class="tab-panel">
+    <div id="add-holding-form">
+      <div class="card-title">Add / Update Holding</div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Symbol (e.g. BTC, ETH)</label>
+          <input type="text" id="pf-symbol" placeholder="BTC" style="width:100px;" list="pf-datalist"/>
+          <datalist id="pf-datalist"></datalist>
+        </div>
+        <div class="form-group">
+          <label>Quantity</label>
+          <input type="number" id="pf-qty" placeholder="0.5" step="any" style="width:110px;"/>
+        </div>
+        <div class="form-group">
+          <label>Avg Buy Price (USD)</label>
+          <input type="number" id="pf-price" placeholder="84000" step="any" style="width:140px;"/>
+        </div>
+        <button class="btn btn-primary" onclick="addHolding()">+ Add</button>
+      </div>
+    </div>
+    <div class="portfolio-summary">
+      <div class="pf-stat"><div class="pf-stat-label">Total Value</div><div class="pf-stat-value" id="pf-total-value">$0</div><div class="pf-stat-sub" id="pf-coins-count" style="color:var(--muted);">0 coins</div></div>
+      <div class="pf-stat"><div class="pf-stat-label">Total Cost</div><div class="pf-stat-value" id="pf-total-cost">$0</div></div>
+      <div class="pf-stat"><div class="pf-stat-label">Unrealized P&L</div><div class="pf-stat-value" id="pf-pnl">$0</div><div class="pf-stat-sub" id="pf-pnl-pct">0%</div></div>
+      <div class="pf-stat"><div class="pf-stat-label">Best Performer</div><div class="pf-stat-value" id="pf-best">—</div><div class="pf-stat-sub" id="pf-best-pct">—</div></div>
+    </div>
+    <div class="grid-2">
+      <div class="card"><div class="card-title">Holdings</div><div id="holdings-table-wrap"><div class="empty-state"><div class="empty-icon">💼</div>No holdings yet.</div></div></div>
+      <div class="card">
+        <div class="card-title">Allocation</div>
+        <div style="position:relative;height:220px;"><canvas id="allocation-chart"></canvas></div>
+        <div id="alloc-bars" class="alloc-bar-container" style="margin-top:16px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TECHNICALS -->
+  <div id="tab-technicals" class="tab-panel">
+    <div class="ta-controls">
+      <label style="color:var(--muted);font-size:12px;">Pair:</label>
+      <input type="text" id="ta-symbol" value="BTCUSDT" placeholder="BTCUSDT" style="width:130px;" list="ta-datalist"/>
+      <datalist id="ta-datalist"></datalist>
+      <label style="color:var(--muted);font-size:12px;">Interval:</label>
+      <select id="ta-interval">
+        <option value="1h">1H</option>
+        <option value="4h" selected>4H</option>
+        <option value="1d">1D</option>
+        <option value="1w">1W</option>
+      </select>
+      <label style="color:var(--muted);font-size:12px;">Candles:</label>
+      <select id="ta-limit">
+        <option value="100">100</option>
+        <option value="200" selected>200</option>
+        <option value="500">500</option>
+      </select>
+      <button class="btn btn-primary" onclick="loadTechnicals()">Analyze</button>
+      <span id="ta-coin-price" style="font-size:18px;font-weight:700;margin-left:auto;"></span>
+    </div>
+    <div class="indicator-grid" id="indicator-cards"><div class="loader" style="grid-column:span 4;">Select a pair and click Analyze</div></div>
+    <div class="grid-2">
+      <div class="card"><div class="card-title">Price + Moving Averages</div><div class="chart-legend" id="price-legend"></div><div style="height:220px;"><canvas id="price-chart"></canvas></div></div>
+      <div class="card"><div class="card-title">RSI (14)</div><div style="height:220px;"><canvas id="rsi-chart"></canvas></div></div>
+    </div>
+    <div class="card" style="margin-top:12px;"><div class="card-title">MACD (12, 26, 9)</div><div style="height:160px;"><canvas id="macd-chart"></canvas></div></div>
+    <div class="disclaimer">⚠️ TA is probabilistic. Past patterns ≠ future results. Use alongside your own research and risk management.</div>
+  </div>
+
+  <!-- SENTIMENT -->
+  <div id="tab-sentiment" class="tab-panel">
+    <div class="grid-3">
+      <div class="card" style="text-align:center;">
+        <div class="card-title">Fear & Greed Index</div>
+        <div class="fg-gauge-wrap">
+          <svg viewBox="0 0 200 110" width="200" height="110">
+            <defs><linearGradient id="arcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" style="stop-color:#ff4d6d"/>
+              <stop offset="25%" style="stop-color:#ff9f43"/>
+              <stop offset="50%" style="stop-color:#ffd166"/>
+              <stop offset="75%" style="stop-color:#00d68f"/>
+              <stop offset="100%" style="stop-color:#5b7fff"/>
+            </linearGradient></defs>
+            <path d="M 15 100 A 85 85 0 0 1 185 100" stroke="var(--border)" stroke-width="14" fill="none"/>
+            <path id="fg-arc-fill" d="M 15 100 A 85 85 0 0 1 185 100" stroke="url(#arcGrad)" stroke-width="14" fill="none" stroke-dasharray="0 266"/>
+            <line id="fg-needle" x1="100" y1="100" x2="100" y2="22" stroke="white" stroke-width="2" stroke-linecap="round" transform="rotate(0 100 100)"/>
+            <circle cx="100" cy="100" r="5" fill="white"/>
+          </svg>
+          <div class="fg-score" id="fg-score">—</div>
+          <div class="fg-label" id="fg-label">Loading...</div>
+          <div style="color:var(--muted);font-size:12px;margin-top:6px;" id="fg-yesterday"></div>
+        </div>
+      </div>
+      <div class="card" style="grid-column:span 2;">
+        <div class="card-title">Fear & Greed — 30-Day History</div>
+        <div style="height:180px;"><canvas id="fg-history-chart"></canvas></div>
+      </div>
+    </div>
+    <div class="grid-2" style="margin-top:12px;">
+      <div class="card">
+        <div class="card-title">Top Gainers Today (from live data)</div>
+        <div id="trending-list"><div class="loader">Loading...</div></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Top Losers Today (from live data)</div>
+        <div id="losers-sentiment-list"><div class="loader">Loading...</div></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+<div id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════
+// CONFIG — Binance public API (no key required)
+// ═══════════════════════════════════════════════
+const BINANCE = 'https://api.binance.com/api/v3';
+const FNG    = 'https://api.alternative.m
